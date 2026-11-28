@@ -1,5 +1,7 @@
 # Canopus-Module-Resource-Hook
 
+小米手环 10 3.1.28 的资源管理预览版见 [Band 10 安装与构建说明](README.band10.md)。
+
 > **Xiaomi Band LVGL 资源路径动态重定向模块 (`ng.lst.corona`)**  
 > 运行于 Canopus 模块框架之上，免修改系统只读分区即可实现对手环 UI 图片、图标及主题资源的无感重定向与实时热重载。
 

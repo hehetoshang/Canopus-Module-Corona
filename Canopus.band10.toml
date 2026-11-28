@@ -1,0 +1,26 @@
+schema = 1
+
+[module]
+id = "corona"
+version = "0.3.5"
+version_code = 8
+kind = "target"
+language = "c"
+lifecycle = "removable"
+canopus_abi = "2"
+description = "Corona resource library and transfer preview for Xiaomi Band 10"
+
+[build]
+sources = [
+    "src/band10_module.c",
+    "src/band10_manager.c",
+    "src/manager_data.c",
+    "src/corona_runtime.c",
+    "src/corona_connect.c",
+    "src/corona_archive.c",
+]
+include_dirs = ["include"]
+defines = ["RH_TARGET_BAND10=1"]
+
+[targets]
+include = ["xiaomi-band-10-3.1.28"]

@@ -1,7 +1,9 @@
 #include "manager_data.h"
 #include "resource_hook.h"
 #include "canopus_memory.h"
+#if !defined(RH_TARGET_BAND10) || !RH_TARGET_BAND10
 #include "resource_hook_target.h"
+#endif
 
 /* One shared catalog. Manifests are loaded one at a time; full file inventories
  * and page copies never survive a package scan. All growth is checked and an
@@ -600,6 +602,7 @@ static int copy_file(struct rh_manager_data *d,const char *from,const char *to) 
     got=d->ctx->fs->close(d->ctx,src); if(!rc && got<0) rc=got;
     got=d->ctx->fs->close(d->ctx,dst); if(!rc && got<0) rc=got; return rc;
 }
+#if !defined(RH_TARGET_BAND10) || !RH_TARGET_BAND10
 static int copy_directory(struct rh_manager_data *d,const char *from,const char *to,uint32_t depth) {
     void *dir; struct canopus_fs_dirent entry; char source[256],target[256],base[256]; int rc;
     if(depth>16u) return RH_MANAGER_ERR_LIMIT;
@@ -686,6 +689,7 @@ done:
     free_strings(d,ids,count); free_strings(d,native_ids,native_count);
     release(d,index); release(d,native); release(d,merged.p); return rc;
 }
+#endif
 static int valid_choice(const char *s,int blur) { return equal(s,RH_MANAGER_DEFAULT)||equal(s,RH_MANAGER_SYSTEM)||(blur&&equal(s,RH_MANAGER_BLUR))||valid_id(s); }
 static int feature_index(const char *key) { uint32_t i; if(!prefix(key,"feature:")) return -1; for(i=0;i<5;i++) if(equal(key+8,feature_ids[i])) return (int)i; return -1; }
 static int read_overrides(struct rh_manager_data *d) {
@@ -754,7 +758,9 @@ int rh_manager_data_refresh(struct rh_manager_data *d) {
     if(!d) return -22; if(d->busy || d->pending_protection) return -16;
     zero(&next,sizeof(next)); next.ctx=d->ctx; next.pool=d->pool; next.hooks=d->hooks; next.revision=1u; copy(next.root,d->root,sizeof(next.root));
     rc=recover_install(d); if(rc) return fail(d,rc,"安装提交恢复失败");
+#if !defined(RH_TARGET_BAND10) || !RH_TARGET_BAND10
     rc=migrate_legacy(d); if(rc) return fail(d,rc,"快应用数据迁移失败，原数据已保留");
+#endif
     rc=read_text(d,"interconnect-themes.json",UINT32_MAX-1u,&doc,&j);
     if(rc==CANOPUS_SVC_ERR_NOTFOUND) rc=0;
     else if(!rc) rc=registry_parse(&next,j);
@@ -803,10 +809,23 @@ const char *rh_manager_data_root(const struct rh_manager_data *d) { return d ? d
 const char *rh_manager_data_error(const struct rh_manager_data *d) { return d && d->error ? d->error:""; }
 uint32_t rh_manager_data_order_count(const struct rh_manager_data *d) { return d ? d->order_count:0; }
 int rh_manager_data_metadata(struct rh_manager_data *d,const char *id,struct rh_manager_metadata *out) {
-    struct pack p; int rc; if(!d||!id||!out||find_id(d->ids,d->count,id)<0) return -22;
+#if defined(RH_TARGET_BAND10) && RH_TARGET_BAND10
+    struct pack *p;
+#else
+    struct pack storage,*p=&storage;
+#endif
+    int rc; if(!d||!id||!out||find_id(d->ids,d->count,id)<0) return -22;
     zero(out,sizeof(*out)); put(out->id,sizeof(out->id),id); put(out->name,sizeof(out->name),id);
-    rc=load_pack_metadata(d,id,&p,0); if(!rc) { *out=p.meta; free_pack(d,&p); }
-    else if(d->ctx->log && d->ctx->log->warn) {
+#if defined(RH_TARGET_BAND10) && RH_TARGET_BAND10
+    /* Detail pages share the small v8 UI owner's stack. */
+    p=alloc(d,sizeof(*p));
+#endif
+    rc=p ? load_pack_metadata(d,id,p,0):CANOPUS_SVC_ERR_NOMEM;
+    if(!rc) { *out=p->meta; free_pack(d,p); }
+#if defined(RH_TARGET_BAND10) && RH_TARGET_BAND10
+    release(d,p);
+#endif
+    if(rc && d->ctx->log && d->ctx->log->warn) {
         char message[96],digits[10]; uint32_t n,k=0,value=rc<0 ? 0u-(uint32_t)rc:(uint32_t)rc;
         put(message,sizeof(message),"metadata "); n=slen(message);
         put(message+n,sizeof(message)-n,id); n=slen(message);
