@@ -2,8 +2,8 @@ schema = 1
 
 [module]
 id = "corona"
-version = "0.3.5"
-version_code = 8
+version = "0.3.6"
+version_code = 9
 kind = "target"
 language = "c"
 lifecycle = "removable"

@@ -216,8 +216,10 @@ static int can_cancel(uint8_t phase)
            phase == RH_XFER_PHASE_INSTALLING || phase == RH_XFER_PHASE_ERROR;
 }
 
-static int render_receiver(struct canopus_ui_tree_v1 *tree)
+static int render_receiver(struct canopus_ui_context_v1 *context,
+                           struct canopus_ui_tree_v1 *tree)
 {
+    const struct canopus_ui_obj *ui = manager.ctx->ui;
     struct rh_transfer_ui_state transfer;
     const int active = band10_receive_active();
     int rc;
@@ -238,6 +240,16 @@ static int render_receiver(struct canopus_ui_tree_v1 *tree)
         percent[pos++] = '%';
         percent[pos] = '\0';
         rc = status(tree, 6u, "接收进度", percent);
+        if (!rc && ui->capabilities && ui->component &&
+            (ui->capabilities(context) & CANOPUS_UI_CAP_PROGRESS)) {
+            const struct canopus_ui_component_props_v1 bar = {
+                .struct_size = sizeof(bar),
+                .flags = CANOPUS_UI_NODE_FLAG_VISIBLE,
+                .value = (int32_t)value,
+                .maximum = 100,
+            };
+            rc = ui->component(tree, 8u, CANOPUS_UI_NODE_PROGRESS, &bar);
+        }
     }
     if (!rc && manager.receive_error) rc = text(tree, 7u, "接收操作失败，请重试。");
     if (!rc) rc = action(tree, REFRESH, "刷新状态", "");
@@ -279,7 +291,7 @@ static int render(struct canopus_ui_context_v1 *context)
         case HOME: rc = render_home(tree); break;
         case CATALOG: rc = render_catalog(tree); break;
         case DETAILS: rc = render_details(tree); break;
-        case RECEIVER: rc = render_receiver(tree); break;
+        case RECEIVER: rc = render_receiver(context, tree); break;
         case CANCEL_TRANSFER: rc = render_cancel(tree); break;
         }
     }
